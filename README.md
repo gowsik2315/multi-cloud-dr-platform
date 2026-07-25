@@ -132,4 +132,4 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 Your Name - your.email@example.com
 
-Project Link: <https://github.com/yourusername/multi-cloud-dr-platform>
+Project Link: <https://github.com/gowsik2315/multi-cloud-dr-platform>
