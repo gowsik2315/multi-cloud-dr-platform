@@ -1,4 +1,3 @@
-from app.crud import policy
+from . import policy, monitoring, dr  # noqa: F401
 
-# Export for easier imports
-policy = policy
+__all__ = ["policy", "monitoring", "dr"]

@@ -8,7 +8,6 @@ interface LayoutProps {
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   return (
     <div className="container">
-      <="container">
       {children}
     </div>
   );

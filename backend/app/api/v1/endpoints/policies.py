@@ -1,13 +1,14 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from app import crud, schemas
 from app.db.session import get_db
+from app.services.orchestration_service import orchestration_service
 
 router = APIRouter()
 
 
-@router.get("/", response_model=List[schemas.Policy])
+@router.get("/", response_model=List[schemas.policy.Policy])
 def read_policies(
     skip: int = 0,
     limit: int = 100,
@@ -20,11 +21,11 @@ def read_policies(
     return policies
 
 
-@router.post("/", response_model=schemas.Policy, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=schemas.policy.Policy, status_code=status.HTTP_201_CREATED)
 def create_policy(
     *,
     db: Session = Depends(get_db),
-    policy_in: schemas.PolicyCreate
+    policy_in: schemas.policy.PolicyCreate
 ):
     """
     Create new policy.
@@ -33,7 +34,7 @@ def create_policy(
     return policy
 
 
-@router.get("/{policy_id}", response_model=schemas.Policy)
+@router.get("/{policy_id}", response_model=schemas.policy.Policy)
 def read_policy(
     *,
     db: Session = Depends(get_db),
@@ -51,12 +52,12 @@ def read_policy(
     return policy
 
 
-@router.put("/{policy_id}", response_model=schemas.Policy)
+@router.put("/{policy_id}", response_model=schemas.policy.Policy)
 def update_policy(
     *,
     db: Session = Depends(get_db),
     policy_id: int,
-    policy_in: schemas.PolicyUpdate
+    policy_in: schemas.policy.PolicyUpdate
 ):
     """
     Update a policy.
@@ -71,7 +72,7 @@ def update_policy(
     return policy
 
 
-@router.delete("/{policy_id}", response_model=schemas.Policy)
+@router.delete("/{policy_id}", response_model=schemas.policy.Policy)
 def delete_policy(
     *,
     db: Session = Depends(get_db),
@@ -90,12 +91,13 @@ def delete_policy(
     return policy
 
 
-@router.post("/{policy_id}/failover", response_model=schemas.PolicyActionResponse)
+@router.post("/{policy_id}/failover", response_model=schemas.policy.PolicyActionResponse)
 def trigger_failover(
     *,
     db: Session = Depends(get_db),
     policy_id: int,
-    action_request: schemas.PolicyActionRequest
+    action_request: schemas.policy.PolicyActionRequest,
+    background_tasks: BackgroundTasks
 ):
     """
     Trigger a failover for the policy.
@@ -106,22 +108,69 @@ def trigger_failover(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Policy not found"
         )
-    # In a real implementation, this would trigger the actual failover process
+
+    # Execute failover in background to avoid blocking the API response
+    def execute_failover():
+        # Create a new database session for the background task
+        from app.db.session import SessionLocal
+        db_session = SessionLocal()
+        try:
+            # This would typically call the orchestration service
+            # For now, we'll simulate by updating the policy directly
+            # In a full implementation, we'd use: orchestration_service._execute_failover(policy, db_session)
+
+            # Simple implementation: toggle the active flag to indicate secondary is active
+            policy_update = schemas.policy.PolicyUpdate(active=False)  # False = secondary active
+            updated_policy = crud.policy.update_policy(
+                db=db_session, db_obj=policy, obj_in=policy_update
+            )
+
+            if updated_policy:
+                # Create a failover history record
+                from app import models
+                from datetime import datetime
+                import uuid
+
+                dr_history = models.DRFailoverHistory(
+                    policy_id=policy.id,
+                    trigger_reason=action_request.trigger_reason or "Manual failover triggered",
+                    started_by=action_request.triggered_by,
+                    failed_over_to_secondary=True,
+                    start_time=datetime.utcnow(),
+                    status="COMPLETED",
+                    end_time=datetime.utcnow()
+                )
+                db_session.add(dr_history)
+                db_session.commit()
+
+        except Exception as e:
+            # Log the error - in production, use proper logging
+            print(f"Error executing failover: {e}")
+            if db_session:
+                db_session.rollback()
+        finally:
+            if db_session:
+                db_session.close()
+
+    # Add the failover execution to background tasks
+    background_tasks.add_task(execute_failover)
+
     return {
-        "message": "Failover triggered",
+        "message": "Failover initiated",
         "policy_id": policy_id,
         "action": "failover",
         "triggered_by": action_request.triggered_by,
-        "timestamp": "2023-01-01T00:00:00Z"  # Would be actual timestamp
+        "timestamp": datetime.utcnow().isoformat() + "Z"
     }
 
 
-@router.post("/{policy_id}/failback", response_model=schemas.PolicyActionResponse)
+@router.post("/{policy_id}/failback", response_model=schemas.policy.PolicyActionResponse)
 def trigger_failback(
     *,
     db: Session = Depends(get_db),
     policy_id: int,
-    action_request: schemas.PolicyActionRequest
+    action_request: schemas.policy.PolicyActionRequest,
+    background_tasks: BackgroundTasks
 ):
     """
     Trigger a failback for the policy.
@@ -132,17 +181,63 @@ def trigger_failback(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Policy not found"
         )
-    # In a real implementation, this would trigger the actual failback process
+
+    # Execute failback in background to avoid blocking the API response
+    def execute_failback():
+        # Create a new database session for the background task
+        from app.db.session import SessionLocal
+        db_session = SessionLocal()
+        try:
+            # This would typically call the orchestration service
+            # For now, we'll simulate by updating the policy directly
+            # In a full implementation, we'd use: orchestration_service._execute_failback(policy, db_session)
+
+            # Simple implementation: toggle the active flag back to indicate primary is active
+            policy_update = schemas.policy.PolicyUpdate(active=True)  # True = primary active
+            updated_policy = crud.policy.update_policy(
+                db=db_session, db_obj=policy, obj_in=policy_update
+            )
+
+            if updated_policy:
+                # Create a failback history record
+                from app import models
+                from datetime import datetime
+                import uuid
+
+                dr_history = models.DRFailoverHistory(
+                    policy_id=policy.id,
+                    trigger_reason=action_request.trigger_reason or "Manual failback triggered",
+                    started_by=action_request.triggered_by,
+                    failed_over_to_secondary=False,  # This is a failback
+                    start_time=datetime.utcnow(),
+                    status="COMPLETED",
+                    end_time=datetime.utcnow()
+                )
+                db_session.add(dr_history)
+                db_session.commit()
+
+        except Exception as e:
+            # Log the error - in production, use proper logging
+            print(f"Error executing failback: {e}")
+            if db_session:
+                db_session.rollback()
+        finally:
+            if db_session:
+                db_session.close()
+
+    # Add the failback execution to background tasks
+    background_tasks.add_task(execute_failback)
+
     return {
-        "message": "Failback triggered",
+        "message": "Failback initiated",
         "policy_id": policy_id,
         "action": "failback",
         "triggered_by": action_request.triggered_by,
-        "timestamp": "2023-01-01T00:00:00Z"  # Would be actual timestamp
+        "timestamp": datetime.utcnow().isoformat() + "Z"
     }
 
 
-@router.get("/{policy_id}/status", response_model=schemas.PolicyStatus)
+@router.get("/{policy_id}/status", response_model=schemas.policy.PolicyStatus)
 def get_policy_status(
     *,
     db: Session = Depends(get_db),

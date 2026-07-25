@@ -3,11 +3,10 @@ from typing import Optional, List
 from datetime import datetime
 
 
-class PolicyActionResponse(BaseModelStatus(BaseModel):
-    policy_id: int
+class PolicyBase(BaseModel):
     application_name: str = Field(..., max_length=100)
     primary_region: str = Field(..., max_length=50)
-    secondary_region = Field(..., max_length=50)
+    secondary_region: str = Field(..., max_length=50)
     rpo_minutes: int = Field(..., gt=0)
     rto_minutes: int = Field(..., gt=0)
     failure_threshold: int = Field(..., ge=1)
@@ -36,7 +35,7 @@ class PolicyInDBBase(PolicyBase):
     updated_at: datetime
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 
 class Policy(PolicyInDBBase):
@@ -45,7 +44,7 @@ class Policy(PolicyInDBBase):
 
 class PolicyActionRequest(BaseModel):
     trigger_reason: str = Field(..., max_length=255)
-    triggered_by: str = Field(..., regex="^(MANUAL|AUTOMATED_TEST)$")
+    triggered_by: str = Field(..., pattern="^(MANUAL|AUTOMATED_TEST)$")
 
 
 class PolicyActionResponse(BaseModel):

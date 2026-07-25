@@ -2,6 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1.router import api_router
+from app.services.monitoring_service import monitoring_service
+from app.services.orchestration_service import orchestration_service
+from app.services.orchestration_service import orchestration_service
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -21,6 +24,20 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Start services when the application starts"""
+    await monitoring_service.start()
+    await orchestration_service.start()
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Stop services when the application shuts down"""
+    await orchestration_service.stop()
+    await monitoring_service.stop()
 
 
 @app.get("/")

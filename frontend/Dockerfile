@@ -1,8 +1,11 @@
 # Build stage
-FROM node:14-alpine as build
+FROM node:18-alpine as build
 
 # Set working directory
 WORKDIR /app
+
+# Set Node options to use legacy OpenSSL provider
+ENV NODE_OPTIONS=--openssl-legacy-provider
 
 # Copy package files
 COPY package*.json ./

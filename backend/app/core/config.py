@@ -1,4 +1,5 @@
-from pydantic import BaseSettings, PostgresDsn, AnyHttpUrl
+from pydantic_settings import BaseSettings
+from pydantic import PostgresDsn, AnyHttpUrl
 from typing import List, Union
 import secrets
 
@@ -23,19 +24,26 @@ class Settings(BaseSettings):
     def SQLALCHEMY_DATABASE_URI(self) -> PostgresDsn:
         return PostgresDsn.build(
             scheme="postgresql",
-            user=self.POSTGRES_USER,
+            username=self.POSTGRES_USER,
             password=self.POSTGRES_PASSWORD,
             host=self.POSTGRES_SERVER,
-            port=self.POSTGRES_PORT,
+            port=int(self.POSTGRES_PORT),
             path=f"/{self.POSTGRES_DB or ''}",
         )
+
+    # Monitoring
+    HEALTH_CHECK_INTERVAL: int = 30  # seconds
+    FAILURE_THRESHOLD: int = 3  # consecutive failures before marking unhealthy
+    EVALUATION_WINDOW_MINUTES: int = 5  # time window for failure evaluation
+    HEALTH_CHECK_TIMEOUT: int = 10  # seconds for HTTP health check timeout
 
     # CORS
     BACKEND_CORS_ORIGINS: List[AnyHttpUrl] = []
 
-    class Config:
-        case_sensitive = True
-        env_file = ".env"
+    model_config = {
+        "case_sensitive": True,
+        "env_file": ".env"
+    }
 
 
 settings = Settings()
