@@ -39,14 +39,18 @@ class HealthChecker:
     async def check_endpoint(self, service_name: str, url: str) -> dict:
         """
         Perform a health check on a single endpoint
-        
+
         Args:
             service_name: Name of the service being checked
             url: URL to check
-            
+
         Returns:
             Dictionary with health check results
         """
+        # If simulation mode is enabled and this is one of our cloud services, use simulation
+        if settings.SIMULATION_MODE and service_name in ["aws-primary", "azure-secondary"]:
+            return self._simulate_health_check(service_name)
+
         # Use semaphore to limit concurrent requests
         async with self._semaphore:
             start_time = time.time()
@@ -54,18 +58,18 @@ class HealthChecker:
             response_time_ms = None
             is_healthy = False
             error_message = None
-            
+
             try:
                 response = await self.client.get(url)
                 status_code = response.status_code
                 response_time_ms = (time.time() - start_time) * 1000  # Convert to milliseconds
-                
+
                 # Consider 2xx status codes as healthy
                 is_healthy = 200 <= status_code < 300
-                
+
                 if not is_healthy:
                     error_message = f"HTTP {status_code}: {response.reason_phrase}"
-                    
+
             except httpx.TimeoutException:
                 error_message = "Request timeout"
                 response_time_ms = settings.HEALTH_CHECK_TIMEOUT * 1000
@@ -74,7 +78,7 @@ class HealthChecker:
             except Exception as e:
                 error_message = f"Unexpected error: {str(e)}"
                 logger.exception(f"Unexpected error during health check of {service_name}")
-            
+
             return {
                 "service_name": service_name,
                 "endpoint_url": url,
@@ -84,6 +88,42 @@ class HealthChecker:
                 "error_message": error_message,
                 "checked_at": datetime.utcnow()
             }
+
+    def _simulate_health_check(self, service_name: str) -> dict:
+        """
+        Generate a simulated health check result for the given service.
+
+        Args:
+            service_name: Name of the service (must be "aws-primary" or "azure-secondary")
+
+        Returns:
+            Dictionary with simulated health check results
+        """
+        # Determine health status based on simulation flags
+        if service_name == "aws-primary":
+            is_healthy = settings.SIMULATE_AWS_HEALTH
+        else:  # azure-secondary
+            is_healthy = settings.SIMULATE_AZURE_HEALTH
+
+        # Simulate a response time
+        import random
+        response_time_ms = random.uniform(50.0, 200.0) if is_healthy else random.uniform(500.0, 2000.0)
+
+        # Simulate status code
+        status_code = 200 if is_healthy else 503
+
+        # Simulate error message if not healthy
+        error_message = None if is_healthy else "Simulated failure"
+
+        return {
+            "service_name": service_name,
+            "endpoint_url": url,  # Note: we still pass the URL that was passed in, but it's not used in simulation
+            "status_code": status_code,
+            "response_time_ms": round(response_time_ms, 2),
+            "is_healthy": is_healthy,
+            "error_message": error_message,
+            "checked_at": datetime.utcnow()
+        }
     
     async def check_multiple_endpoints(
         self, 

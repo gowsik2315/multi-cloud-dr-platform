@@ -202,3 +202,54 @@ async def get_monitoring_stats(
     """
     stats = await monitoring_service.get_monitoring_stats()
     return stats
+
+
+# Simulation Endpoints (only enabled in development)
+@router.get("/simulation/health")
+async def simulation_health(
+    service: str,
+    db: Session = Depends(deps.get_db)
+):
+    """
+    Simulate health check for a service. Only available when ENABLE_SIMULATION_ENDPOINTS is True.
+    Returns a mock health check response based on simulation flags.
+    """
+    if not settings.ENABLE_SIMULATION_ENDPOINTS:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Simulation endpoints are not enabled"
+        )
+
+    # Only allow simulating our cloud services
+    if service not in ["aws-primary", "azure-secondary"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only 'aws-primary' and 'azure-secondary' services can be simulated"
+        )
+
+    # Determine health status based on simulation flags
+    if service == "aws-primary":
+        is_healthy = settings.SIMULATE_AWS_HEALTH
+    else:  # azure-secondary
+        is_healthy = settings.SIMULATE_AZURE_HEALTH
+
+    # Simulate a response time
+    import random
+    response_time_ms = random.uniform(50.0, 200.0) if is_healthy else random.uniform(500.0, 2000.0)
+
+    # Simulate status code
+    status_code = 200 if is_healthy else 503
+
+    # Simulate error message if not healthy
+    error_message = None if is_healthy else "Simulated failure"
+
+    # Return a health check response
+    return {
+        "service_name": service,
+        "endpoint_url": "",  # We don't have the actual URL here, but the health checker doesn't use this field in the response for storage?
+        "status_code": status_code,
+        "response_time_ms": round(response_time_ms, 2),
+        "is_healthy": is_healthy,
+        "error_message": error_message,
+        "checked_at": datetime.utcnow()
+    }

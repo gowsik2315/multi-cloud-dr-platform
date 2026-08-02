@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     EVALUATION_WINDOW_MINUTES: int = 5  # time window for failure evaluation
     HEALTH_CHECK_TIMEOUT: int = 10  # seconds for HTTP health check timeout
 
+    # Simulation
+    SIMULATION_MODE: bool = False
+    SIMULATE_AWS_HEALTH: bool = True
+    SIMULATE_AZURE_HEALTH: bool = True
+    ENABLE_SIMULATION_ENDPOINTS: bool = False
+
+    # Service URLs
+    AWS_SERVICE_URL: str = "http://localhost:8000/api/v1/monitoring/simulation/health?service=aws-primary"
+    AZURE_SERVICE_URL: str = "http://localhost:8000/api/v1/monitoring/simulation/health?service=azure-secondary"
+
     # CORS
     BACKEND_CORS_ORIGINS: List[AnyHttpUrl] = []
 

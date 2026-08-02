@@ -10,6 +10,8 @@ services:
     volumes:
       - ./backend:/app
       - ./backend/logs:/app/logs
+    env_file:
+      - ./backend/.env
     environment:
       - POSTGRES_SERVER=db
       - POSTGRES_USER=postgres
