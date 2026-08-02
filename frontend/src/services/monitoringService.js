@@ -79,6 +79,63 @@ const monitoringService = {
   getMonitoringStatus: async () => {
     const response = await axios.get(`${API_BASE_URL}/monitor/status`);
     return response.data;
+  },
+
+  // Failover
+  getCloudStatus: async () => {
+    const response = await axios.get(`${API_BASE_URL}/failover/status`);
+    return response.data;
+  },
+
+  getFailoverHistory: async (skip = 0, limit = 100, hours = 24) => {
+    const response = await axios.get(`${API_BASE_URL}/failover/history`, {
+      params: { skip, limit, hours }
+    });
+    return response.data;
+  },
+
+  simulateAwsFailure: async () => {
+    const response = await axios.post(`${API_BASE_URL}/failover/simulate/aws/down`);
+    return response.data;
+  },
+
+  simulateAwsRecovery: async () => {
+    const response = await axios.post(`${API_BASE_URL}/failover/simulate/aws/up`);
+    return response.data;
+  },
+
+  simulateAzureFailure: async () => {
+    const response = await axios.post(`${API_BASE_URL}/failover/simulate/azure/down`);
+    return response.data;
+  },
+
+  simulateAzureRecovery: async () => {
+    const response = await axios.post(`${API_BASE_URL}/failover/simulate/azure/up`);
+    return response.data;
+  },
+
+  manualFailover: async (fromCloud, toCloud, reason) => {
+    const response = await axios.post(`${API_BASE_URL}/failover/failover/manual`, {
+      from_cloud: fromCloud,
+      to_cloud: toCloud,
+      reason: reason
+    });
+    return response.data;
+  },
+
+  startFailoverService: async () => {
+    const response = await axios.post(`${API_BASE_URL}/failover/service/start`);
+    return response.data;
+  },
+
+  stopFailoverService: async () => {
+    const response = await axios.post(`${API_BASE_URL}/failover/service/stop`);
+    return response.data;
+  },
+
+  getFailoverServiceStatus: async () => {
+    const response = await axios.get(`${API_BASE_URL}/failover/status/service`);
+    return response.data;
   }
 };
 

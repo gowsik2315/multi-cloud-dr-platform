@@ -4,7 +4,7 @@ from typing import List
 from app import schemas, models
 from app.api import deps
 from app.services import policy_service
-from app.api.v1.endpoints import monitoring
+from app.api.v1.endpoints import monitoring, failover
 
 api_router = APIRouter()
 
@@ -166,4 +166,11 @@ api_router.include_router(
     monitoring.router,
     prefix="/monitor",
     tags=["monitoring"]
+)
+
+# Include failover routes
+api_router.include_router(
+    failover.router,
+    prefix="/failover",
+    tags=["failover"]
 )
